@@ -41,7 +41,11 @@ DAE_THEIRUM = Menu("더이룸", instagram_images, "dae_theirum", "오늘의 더�
                    options={"skip_pinned": True, "results_limit": 5,
                             "debug_path": LOG_DIR / "apify_last_response.json"},
                    token_env="APIFY_TOKEN")
-MENUS = (IMEAL, THEFOODSKETCH, STARVALLEYFOODFORYOU, DAE_THEIRUM)
+RAONFOOD = Menu(
+    "라온푸드", kakao_images, "_Rxkrxfn", "오늘의 라온푸드 메뉴 입니다!!!😋",
+    "카카오 프로필 메뉴 조회", "프로필 메뉴 조회 실패",
+)
+MENUS = (IMEAL, THEFOODSKETCH, STARVALLEYFOODFORYOU, DAE_THEIRUM, RAONFOOD)
 POLL_EXTRA_OPTION = "기타(외식 등)"
 POLL_DURATION_SECONDS = 20 * 60
 

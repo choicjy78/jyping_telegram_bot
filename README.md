@@ -27,8 +27,8 @@ python3 -m venv .venv
 
 ## 봇 실행 방법
 
-네 식당(아이밀 → 담은 → 스타밸리푸드포유 → 더이룸) 메뉴를 순서대로 보냅니다.
-모든 메뉴가 전송되면 같은 채팅에 네 식당과 `기타(외식 등)`를 선택지로 넣은 익명 단일 선택 투표를 올립니다.
+다섯 식당(아이밀 → 담은 → 스타밸리푸드포유 → 더이룸 → 라온푸드) 메뉴를 순서대로 보냅니다.
+모든 메뉴가 전송되면 같은 채팅에 다섯 식당과 `기타(외식 등)`를 선택지로 넣은 익명 단일 선택 투표를 올립니다.
 투표는 생성 후 20분이 지나면 텔레그램이 자동으로 마감합니다. 투표 시간은 `cafeteria/config.py`의 `POLL_DURATION_SECONDS`에서 초 단위로 설정합니다.
 한 식당이 실패해도 나머지 메뉴는 계속 보내고, 투표를 건너뛰며 종료 코드 1을 반환합니다.
 투표 전송에 실패하면 같은 채팅에 오류 알림을 시도하고 종료 코드 1을 반환합니다.
@@ -56,6 +56,12 @@ python3 -m venv .venv
 
 ```bash
 .venv/bin/python cafeteria/starvalleyfoodforyou.py
+```
+
+[구내식당라온푸드](https://pf.kakao.com/_Rxkrxfn)의 카카오 채널 프로필에서 점심 메뉴 이미지를 가져와 보냅니다.
+
+```bash
+.venv/bin/python cafeteria/raonfood.py
 ```
 
 더이룸(`dae_theirum`) 메뉴 이미지는 [Apify Instagram Post Scraper](https://apify.com/apify/instagram-post-scraper)로 조회합니다.
@@ -87,7 +93,7 @@ python3 -m venv .venv
 | `lib/telegram.py` | 텍스트·사진·투표 전송 API |
 | `lib/env.py`, `lib/holidays.py` | 환경 파일·환경변수, 한국 공휴일 조회 |
 | `lib/retry.py`, `lib/logging_utils.py` | 재시도 판단·대기, 파일 로그 설정 도구 |
-| `cafeteria/imeal.py`, `thefoodsketch.py`, `starvalleyfoodforyou.py`, `dae_theirum.py` | 식당별 개별 실행 진입점 |
+| `cafeteria/imeal.py`, `thefoodsketch.py`, `starvalleyfoodforyou.py`, `dae_theirum.py`, `raonfood.py` | 식당별 개별 실행 진입점 |
 
 식당을 추가하거나 채널·계정·문구를 바꾸려면 `config.py`의 식당 설정을 수정합니다.
 기존 `common.py`와 `runtime.py`의 기능은 위 모듈들로 분리했습니다.
