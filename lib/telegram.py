@@ -27,10 +27,13 @@ def get_updates(bot_token, offset=None, timeout=30):
     return response.json()["result"]
 
 
-def answer_callback_query(bot_token, callback_query_id, timeout=10):
+def answer_callback_query(bot_token, callback_query_id, timeout=10, *, text=None):
+    data = {"callback_query_id": callback_query_id}
+    if text is not None:
+        data["text"] = text
     requests.post(
         api_url(bot_token, "answerCallbackQuery"),
-        data={"callback_query_id": callback_query_id},
+        data=data,
         timeout=timeout,
     ).raise_for_status()
 
@@ -99,10 +102,17 @@ def stop_poll(bot_token, chat_id, message_id, timeout=10):
 
 
 def send_photo(bot_token, chat_id, image_url, caption="", timeout=10):
+    data = {"chat_id": chat_id, "caption": caption}
+    upload = {}
+    if isinstance(image_url, tuple):
+        upload["files"] = {"photo": image_url}
+    else:
+        data["photo"] = image_url
     response = requests.post(
         api_url(bot_token, "sendPhoto"),
-        data={"chat_id": chat_id, "photo": image_url, "caption": caption},
+        data=data,
         timeout=timeout,
+        **upload,
     )
     response.raise_for_status()
     result = response.json().get("result")

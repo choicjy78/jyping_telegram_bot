@@ -53,7 +53,7 @@ def _notify_error(bot_token, chat_id, source_id, stage, exc, timeout):
 
 
 def _send_photo(bot_token, chat_id, image_url, caption, source_id, timeout=10):
-    """이미 조회한 이미지 URL을 전송한다."""
+    """이미 조회한 URL 또는 캐시한 이미지 파일을 전송한다."""
     for attempt in range(1, MAX_RETRIES + 2):
         logger.info(
             "텔레그램 메뉴 사진 전송 시작: source_id=%s attempt=%s/%s",
@@ -89,25 +89,32 @@ def _send_photo(bot_token, chat_id, image_url, caption, source_id, timeout=10):
             raise
 
 
-def send_menu_photo(menu, timeout=10):
-    config.initialize()
-    bot_token = env.get_required_env(BOT_TOKEN_ENV)
-    chat_id = env.get_required_env(CHAT_ID_ENV)
+def find_menu_image_url(menu, timeout=10):
     for attempt in range(1, MAX_RETRIES + 2):
         try:
             options = dict(menu.options)
             if menu.token_env:
                 options["token"] = env.get_required_env(menu.token_env)
-            image_url = menu.source.find_image_url(menu.source_id, timeout=timeout, **options)
-            break
+            return menu.source.find_image_url(menu.source_id, timeout=timeout, **options)
         except Exception as exc:
             if attempt <= MAX_RETRIES and is_retryable(exc):
                 wait_for_retry(menu.lookup_stage, menu.source_id, attempt, exc, MAX_RETRIES)
                 continue
-            _notify_error(bot_token, chat_id, menu.source_id,
-                          menu.lookup_error_stage, exc, timeout)
             raise
-    return _send_photo(bot_token, chat_id, image_url, menu.caption,
+
+
+def send_menu_photo(menu, timeout=10, *, load_image=None):
+    config.initialize()
+    bot_token = env.get_required_env(BOT_TOKEN_ENV)
+    chat_id = env.get_required_env(CHAT_ID_ENV)
+    if load_image is None:
+        load_image = find_menu_image_url
+    try:
+        image = load_image(menu, timeout=timeout)
+    except Exception as exc:
+        _notify_error(bot_token, chat_id, menu.source_id, menu.lookup_error_stage, exc, timeout)
+        raise
+    return _send_photo(bot_token, chat_id, image, menu.caption,
                        menu.source_id, timeout=timeout)
 
 

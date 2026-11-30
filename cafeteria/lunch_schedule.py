@@ -1,15 +1,14 @@
 """한국 시간 기준 점심 선택창과 투표를 하루 한 번 안내한다."""
 import datetime
 import math
-from zoneinfo import ZoneInfo
 
 import requests
 
 from cafeteria import config, handlers, menu_bot
+from cafeteria.business_hours import SEOUL
 from lib import holidays
 from lib.retry import is_retryable
 
-SEOUL = ZoneInfo("Asia/Seoul")
 LUNCH_TIME = datetime.time(11, 30, tzinfo=SEOUL)
 LUNCH_WINDOW = datetime.timedelta(minutes=1)
 RETRY_DELAY = datetime.timedelta(seconds=5)

@@ -1,24 +1,33 @@
 """롱 폴링으로 텔레그램 메뉴 조회 요청을 받는다."""
 import datetime
+import math
 import sys
 import time
 
 import requests
 
-from cafeteria import config, handlers
-from cafeteria.lunch_schedule import LunchSchedule, SEOUL
+from cafeteria import business_hours, config, handlers
+from cafeteria.business_hours import SEOUL
+from cafeteria.image_cache import MenuImageCache
+from cafeteria.lunch_schedule import LunchSchedule
 from lib import env, telegram
 from lib.retry import is_retryable
 
 POLL_RETRY_SECONDS = 5
 
 
-def listen(bot_token, chat_id, bot_username, schedule):
+def listen(bot_token, chat_id, bot_username, schedule, cache):
     offset = None
     ready = False
     while True:
+        now = datetime.datetime.now(SEOUL)
+        cache.warm_if_due(now)
+        timeout = schedule.poll_timeout(now) if ready else 1
+        until_prefetch = (business_hours.prefetch_at(now.date()) - now).total_seconds()
+        if until_prefetch > 0:
+            timeout = min(timeout, math.ceil(until_prefetch))
+
         try:
-            timeout = schedule.poll_timeout(datetime.datetime.now(SEOUL)) if ready else 1
             updates = telegram.get_updates(bot_token, offset, timeout=timeout)
         except requests.RequestException as exc:
             if not is_retryable(exc):
@@ -33,9 +42,10 @@ def listen(bot_token, chat_id, bot_username, schedule):
 
         for update in updates:
             update_id = update["update_id"]
+            now = datetime.datetime.now(SEOUL)
             try:
-                if handlers.handle_update(update, bot_token, chat_id, bot_username):
-                    schedule.mark_manual(datetime.datetime.now(SEOUL))
+                if handlers.handle_update(update, bot_token, chat_id, bot_username, now=now, cache=cache):
+                    schedule.mark_manual(now)
             except Exception as exc:
                 config.logger.error(
                     "텔레그램 업데이트 처리 실패: update_id=%s error_type=%s",
@@ -62,7 +72,7 @@ def main():
         bot_username = telegram.get_bot_username(bot_token)
         state_path = config.LOG_DIR / f"lunch_{bot_username.lower()}_{chat_id}.state"
         schedule = LunchSchedule(state_path)
-        listen(bot_token, chat_id, bot_username, schedule)
+        listen(bot_token, chat_id, bot_username, schedule, MenuImageCache())
     except KeyboardInterrupt:
         return 0
     except requests.RequestException as exc:

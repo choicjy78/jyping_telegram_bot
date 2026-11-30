@@ -31,7 +31,9 @@ python3 -m venv .venv
 .venv/bin/python -m cafeteria.run_listener
 ```
 
-`FSBOT_CHATID`에 지정한 채팅에서 `/menu`를 보내면 식당을 고를 수 있습니다. 버튼을 누르면 해당 식당의 메뉴 사진을 보냅니다.
+`FSBOT_CHATID`에 지정한 채팅에서 한국 시간 11:00부터 13:30 전까지 `/menu`를 보내면 식당을 고를 수 있습니다. 버튼을 누르면 해당 식당의 메뉴 사진을 보냅니다.
+운영시간 밖의 `/menu`와 식당 버튼에는 `오늘 점심 봇 영업 끝났습니다`라고 응답합니다. 이 응답은 리스너가 실행 중일 때 받을 수 있습니다.
+오전 10:55에 식당별 이미지 파일을 백그라운드에서 받아 당일 캐시에 넣습니다. 캐시에 없는 이미지는 요청 시 다시 조회합니다.
 한국 시간 기준 평일 오전 11시 30분까지 선택창을 띄운 사람이 없으면 봇이 식당 선택창과 20분 익명 점심 투표를 차례로 올립니다.
 이미 선택창을 띄웠거나 한국 공휴일이면 그날의 자동 안내와 투표를 건너뜁니다.
 리스너가 오전 11시 30분대에 실행 중이어야 예약 안내를 보냅니다.
@@ -104,7 +106,7 @@ read -r 'FSBOT_CHATID?테스트 채팅 ID: '
 FSBOT="$FSBOT" FSBOT_CHATID="$FSBOT_CHATID" .venv/bin/python -m cafeteria.run_listener
 ```
 
-테스트 채팅에 `/menu`를 보내고 `라온푸드`를 누르면 라온푸드 사진 한 장을 받습니다. `Ctrl+C`로 종료합니다.
+운영시간에 테스트 채팅으로 `/menu`를 보내고 `라온푸드`를 누르면 라온푸드 사진 한 장을 받습니다. `Ctrl+C`로 종료합니다.
 리스너는 `FSBOT_CHATID`에 지정한 채팅의 명령과 메뉴 버튼만 처리합니다. 봇 토큰당 리스너를 하나 실행합니다.
 
 ### 코드 구성
@@ -114,6 +116,7 @@ FSBOT="$FSBOT" FSBOT_CHATID="$FSBOT_CHATID" .venv/bin/python -m cafeteria.run_li
 | `cafeteria/run_all.py` | 전체 식당 통합 실행 진입점 |
 | `cafeteria/run_listener.py` | 텔레그램 업데이트 수신과 예약 실행 진입점 |
 | `cafeteria/handlers.py` | `/menu` 명령과 식당 버튼 처리 |
+| `cafeteria/business_hours.py`, `cafeteria/image_cache.py` | 메뉴 운영시간과 식당별 이미지 캐시 |
 | `cafeteria/lunch_schedule.py` | 한국 시간 기준 점심 안내 예약과 발송 기록 |
 | `cafeteria/config.py` | 식당 목록, 환경변수명·로그 경로, 명시적 초기화 |
 | `cafeteria/menu.py` | 공통 식당 메뉴 설정 클래스 |
@@ -168,5 +171,5 @@ tail -n 20 log/kakao_menu.log
 EC2의 `/home/ubuntu/jyping_telegram_bot/.env`에 운영 봇 설정을 두고, SSM Agent와 Telegram·카카오·Apify·GitHub로 나가는 HTTPS 연결을 유지합니다.
 
 `main`에 푸시하면 GitHub Actions가 테스트를 거쳐 EC2에 배포합니다. 워크플로를 `main`에서 수동 실행할 수도 있습니다.
-배포는 `jyping-telegram-bot.service`를 설치하고 리스너 시작을 확인한 뒤, `ubuntu`와 `root`의 기존 봇 크론 항목을 주석 처리합니다.
+배포는 `jyping-telegram-bot.service`를 설치하고 리스너 시작을 확인한 뒤, EC2가 부팅될 때 리스너가 자동으로 실행되도록 등록합니다.
 배포 후 EC2에서 `systemctl is-active jyping-telegram-bot.service`로 상태를 확인할 수 있습니다.
