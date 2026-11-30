@@ -5,3 +5,5 @@
 __pycache__/
 *.py[cod]
 /log/*.log*
+/log/lunch_*.state
+/log/lunch_*.tmp

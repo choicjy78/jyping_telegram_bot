@@ -30,7 +30,7 @@ jobs:
 
   deploy:
     needs: test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     concurrency:
       group: production-deploy
@@ -52,7 +52,7 @@ jobs:
             --instance-ids "$EC2_INSTANCE_ID" \
             --document-name "AWS-RunShellScript" \
             --parameters 'commands=[
-              "sudo -u ubuntu bash -lc \"cd /home/ubuntu/jyping_telegram_bot && git pull --ff-only origin main && .venv/bin/python -m pip install -r requirements.txt\""
+              "sudo -u ubuntu bash -lc \"cd /home/ubuntu/jyping_telegram_bot && git pull --ff-only origin main && .venv/bin/python -m pip install -r requirements.txt\" && bash /home/ubuntu/jyping_telegram_bot/deploy/ec2.sh"
             ]' \
             --query "Command.CommandId" \
             --output text)

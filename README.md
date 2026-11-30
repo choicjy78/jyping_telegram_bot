@@ -1,4 +1,4 @@
-# Telegram Bot for MobileDev
+# Jinyeop's Telegram Bot
 
 파이썬으로 개발한 텔레그램 봇.
 
@@ -26,6 +26,17 @@ python3 -m venv .venv
 ```
 
 ## 봇 실행 방법
+
+```bash
+.venv/bin/python -m cafeteria.run_listener
+```
+
+`FSBOT_CHATID`에 지정한 채팅에서 `/menu`를 보내면 식당을 고를 수 있습니다. 버튼을 누르면 해당 식당의 메뉴 사진을 보냅니다.
+한국 시간 기준 평일 오전 11시 30분까지 선택창을 띄운 사람이 없으면 봇이 식당 선택창과 20분 익명 점심 투표를 차례로 올립니다.
+이미 선택창을 띄웠거나 한국 공휴일이면 그날의 자동 안내와 투표를 건너뜁니다.
+리스너가 오전 11시 30분대에 실행 중이어야 예약 안내를 보냅니다.
+
+### 전체 메뉴 수동 발송
 
 다섯 식당(아이밀 → 담은 → 스타밸리푸드포유 → 더이룸 → 라온푸드) 메뉴를 순서대로 보냅니다.
 모든 메뉴가 전송되면 같은 채팅에 다섯 식당과 `기타(외식 등)`를 선택지로 넣은 익명 단일 선택 투표를 올립니다.
@@ -81,21 +92,40 @@ python3 -m venv .venv
 두 단계에서 오류가 발생하면 같은 텔레그램 채팅에 한 줄로 알립니다.
 일시적 오류는 최초 시도 후 최대 3번 더 재시도하며(1초·2초·4초 대기), 최종 실패할 때만 알림을 보냅니다.
 
+### Mac에서 메뉴 요청 테스트
+
+테스트 봇과 1:1 채팅에서 **시작**을 누르고, `getUpdates` 응답의 `message.chat.id`를 확인합니다.
+저장소 루트에서 아래 명령을 실행합니다. 입력한 테스트 봇 토큰과 채팅 ID가 `.env`보다 우선 적용됩니다.
+
+```zsh
+read -rs 'FSBOT?테스트 봇 토큰: '
+printf '\n'
+read -r 'FSBOT_CHATID?테스트 채팅 ID: '
+FSBOT="$FSBOT" FSBOT_CHATID="$FSBOT_CHATID" .venv/bin/python -m cafeteria.run_listener
+```
+
+테스트 채팅에 `/menu`를 보내고 `라온푸드`를 누르면 라온푸드 사진 한 장을 받습니다. `Ctrl+C`로 종료합니다.
+리스너는 `FSBOT_CHATID`에 지정한 채팅의 명령과 메뉴 버튼만 처리합니다. 봇 토큰당 리스너를 하나 실행합니다.
+
 ### 코드 구성
 
 | 파일 | 역할 |
 | --- | --- |
 | `cafeteria/run_all.py` | 전체 식당 통합 실행 진입점 |
-| `cafeteria/config.py` | 식당 설정, 환경변수명·로그 경로, 명시적 초기화 |
+| `cafeteria/run_listener.py` | 텔레그램 업데이트 수신과 예약 실행 진입점 |
+| `cafeteria/handlers.py` | `/menu` 명령과 식당 버튼 처리 |
+| `cafeteria/lunch_schedule.py` | 한국 시간 기준 점심 안내 예약과 발송 기록 |
+| `cafeteria/config.py` | 식당 목록, 환경변수명·로그 경로, 명시적 초기화 |
+| `cafeteria/menu.py` | 공통 식당 메뉴 설정 클래스 |
 | `cafeteria/menu_bot.py` | 조회·전송 연결, 메뉴 오류 알림·재시도·공휴일 처리 |
 | `lib/kakao_images.py` | 카카오 채널 이미지 조회 |
 | `lib/instagram_images.py` | Apify 인스타그램 이미지 조회 |
-| `lib/telegram.py` | 텍스트·사진·투표 전송 API |
+| `lib/telegram.py` | 텔레그램 전송·수신 API |
 | `lib/env.py`, `lib/holidays.py` | 환경 파일·환경변수, 한국 공휴일 조회 |
 | `lib/retry.py`, `lib/logging_utils.py` | 재시도 판단·대기, 파일 로그 설정 도구 |
-| `cafeteria/imeal.py`, `thefoodsketch.py`, `starvalleyfoodforyou.py`, `dae_theirum.py`, `raonfood.py` | 식당별 개별 실행 진입점 |
+| `cafeteria/imeal.py`, `thefoodsketch.py`, `starvalleyfoodforyou.py`, `dae_theirum.py`, `raonfood.py` | 식당별 설정과 개별 실행 진입점 |
 
-식당을 추가하거나 채널·계정·문구를 바꾸려면 `config.py`의 식당 설정을 수정합니다.
+채널·계정·문구는 해당 식당의 모듈에서 수정합니다. 새 식당은 별도 모듈을 만든 뒤 `config.MENUS`에 등록합니다.
 기존 `common.py`와 `runtime.py`의 기능은 위 모듈들로 분리했습니다.
 라이브러리를 import하는 것만으로 `.env`를 읽거나 로그 파일을 설정하지 않습니다.
 봇 실행 시 `config.initialize()`가 초기화하며, 기존 로그 경로를 유지합니다.
@@ -132,13 +162,11 @@ tail -n 20 log/kakao_menu.log
 .venv/bin/python tests/manual_error_test.py photo --send
 ```
 
-## crontab 설정 예시
+## 운영 환경 전환
 
-`crontab -e`에서 `cafeteria/run_all.py`만 실행하도록 등록합니다. `/path/to/telegram`은 실제 저장소 경로로 바꿉니다.
+서울 리전의 기존 EC2가 실행 중이고 AWS Systems Manager의 관리 노드 상태가 `Online`이어야 합니다.
+EC2의 `/home/ubuntu/jyping_telegram_bot/.env`에 운영 봇 설정을 두고, SSM Agent와 Telegram·카카오·Apify·GitHub로 나가는 HTTPS 연결을 유지합니다.
 
-```crontab
-# 평일 오전 11시 30분: 전체 식당 메뉴 전송
-30 11 * * 1-5 cd /path/to/telegram && .venv/bin/python cafeteria/run_all.py
-```
-
-기존 `imeal.py`, `thefoodsketch.py`, `dae_theirum.py`의 개별 크론탭 항목은 삭제하고 위 항목 하나만 유지합니다.
+`main`에 푸시하면 GitHub Actions가 테스트를 거쳐 EC2에 배포합니다. 워크플로를 `main`에서 수동 실행할 수도 있습니다.
+배포는 `jyping-telegram-bot.service`를 설치하고 리스너 시작을 확인한 뒤, `ubuntu`와 `root`의 기존 봇 크론 항목을 주석 처리합니다.
+배포 후 EC2에서 `systemctl is-active jyping-telegram-bot.service`로 상태를 확인할 수 있습니다.

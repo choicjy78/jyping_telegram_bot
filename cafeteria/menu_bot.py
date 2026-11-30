@@ -118,6 +118,14 @@ def run_menu(menu):
     return send_menu_photo(menu)
 
 
+def send_lunch_poll(bot_token, chat_id):
+    options = [menu.name for menu in MENUS] + [config.POLL_EXTRA_OPTION]
+    return telegram.send_poll(
+        bot_token, chat_id, "오늘 점심은 어디서 먹을까요?", options,
+        is_anonymous=True, open_period=config.POLL_DURATION_SECONDS,
+    )
+
+
 def run_all():
     """모든 식당 메뉴 전송에 성공하면 점심 투표를 연다."""
     config.initialize()
@@ -135,12 +143,8 @@ def run_all():
 
     bot_token = env.get_required_env(BOT_TOKEN_ENV)
     chat_id = env.get_required_env(CHAT_ID_ENV)
-    options = [menu.name for menu in MENUS] + [config.POLL_EXTRA_OPTION]
     try:
-        telegram.send_poll(
-            bot_token, chat_id, "오늘 점심은 어디서 먹을까요?", options,
-            is_anonymous=True, open_period=config.POLL_DURATION_SECONDS,
-        )
+        send_lunch_poll(bot_token, chat_id)
     except Exception as exc:
         logger.error("텔레그램 점심 투표 전송 실패: error_type=%s", type(exc).__name__)
         _notify_error(bot_token, chat_id, "lunch_poll", "점심 투표 전송 실패", exc, timeout=10)

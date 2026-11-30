@@ -1,4 +1,6 @@
 """텔레그램 API 호출. 봇별 오류 알림·재시도 정책은 호출자가 결정한다."""
+import json
+
 import requests
 
 
@@ -6,13 +8,42 @@ def api_url(bot_token, method):
     return f"https://api.telegram.org/bot{bot_token}/{method}"
 
 
-def send_text(bot_token, chat_id, text, timeout=10, parse_mode=None):
+def get_bot_username(bot_token):
+    response = requests.get(api_url(bot_token, "getMe"), timeout=10)
+    response.raise_for_status()
+    return response.json()["result"]["username"]
+
+
+def get_updates(bot_token, offset=None, timeout=30):
+    payload = {"timeout": timeout, "allowed_updates": ["message", "callback_query"]}
+    if offset is not None:
+        payload["offset"] = offset
+    response = requests.post(
+        api_url(bot_token, "getUpdates"),
+        json=payload,
+        timeout=(10, timeout + 10),
+    )
+    response.raise_for_status()
+    return response.json()["result"]
+
+
+def answer_callback_query(bot_token, callback_query_id, timeout=10):
+    requests.post(
+        api_url(bot_token, "answerCallbackQuery"),
+        data={"callback_query_id": callback_query_id},
+        timeout=timeout,
+    ).raise_for_status()
+
+
+def send_text(bot_token, chat_id, text, timeout=10, parse_mode=None, *, reply_markup=None):
     data = {
         "chat_id": chat_id,
         "text": text,
     }
     if parse_mode:
         data["parse_mode"] = parse_mode
+    if reply_markup is not None:
+        data["reply_markup"] = json.dumps(reply_markup)
 
     requests.post(
         api_url(bot_token, "sendMessage"),
