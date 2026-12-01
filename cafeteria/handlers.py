@@ -20,7 +20,6 @@ def send_menu_choices(bot_token, chat_id):
 
 
 def handle_update(update, bot_token, chat_id, bot_username, *, now, cache):
-    """선택창을 보냈으면 True를 반환한다."""
     callback = update.get("callback_query")
     message = callback.get("message", {}) if callback else update.get("message", {})
     if message.get("chat", {}).get("id") != chat_id:
@@ -50,4 +49,3 @@ def handle_update(update, bot_token, chat_id, bot_username, *, now, cache):
         return
 
     send_menu_choices(bot_token, chat_id)
-    return True

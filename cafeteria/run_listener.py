@@ -40,20 +40,18 @@ def listen(bot_token, chat_id, bot_username, schedule, cache):
             print(f"@{bot_username} 메뉴 요청 수신 대기 중", flush=True)
             ready = True
 
+        schedule.publish_if_due(datetime.datetime.now(SEOUL), bot_token, chat_id)
         for update in updates:
             update_id = update["update_id"]
             now = datetime.datetime.now(SEOUL)
             try:
-                if handlers.handle_update(update, bot_token, chat_id, bot_username, now=now, cache=cache):
-                    schedule.mark_manual(now)
+                handlers.handle_update(update, bot_token, chat_id, bot_username, now=now, cache=cache)
             except Exception as exc:
                 config.logger.error(
                     "텔레그램 업데이트 처리 실패: update_id=%s error_type=%s",
                     update_id, type(exc).__name__,
                 )
             offset = update_id + 1
-
-        schedule.publish_if_due(datetime.datetime.now(SEOUL), bot_token, chat_id)
 
 
 def main():

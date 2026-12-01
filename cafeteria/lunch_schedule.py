@@ -1,10 +1,10 @@
-"""한국 시간 기준 점심 선택창과 투표를 하루 한 번 안내한다."""
+"""한국 시간 기준 점심 투표를 하루 한 번 올린다."""
 import datetime
 import math
 
 import requests
 
-from cafeteria import config, handlers, menu_bot
+from cafeteria import config, menu_bot
 from cafeteria.business_hours import SEOUL
 from lib import holidays
 from lib.retry import is_retryable
@@ -12,6 +12,7 @@ from lib.retry import is_retryable
 LUNCH_TIME = datetime.time(11, 30, tzinfo=SEOUL)
 LUNCH_WINDOW = datetime.timedelta(minutes=1)
 RETRY_DELAY = datetime.timedelta(seconds=5)
+MENU_COMMAND = "/menu@foodsketch_bot"
 
 
 class LunchSchedule:
@@ -39,17 +40,13 @@ class LunchSchedule:
         except OSError as exc:
             config.logger.warning("점심 안내 기록 쓰기 실패: %s", type(exc).__name__)
 
-    def mark_manual(self, now):
-        if self.date != now.date():
-            self._save(now.date(), "manual")
-
     @staticmethod
     def _seconds_from_lunch(now):
         lunch = datetime.datetime.combine(now.date(), LUNCH_TIME)
         return (now - lunch).total_seconds()
 
     def _is_pending(self, now):
-        return self.date != now.date() or self.state == "automatic_menu"
+        return self.date != now.date() or self.state not in ("done", "failed")
 
     def poll_timeout(self, now):
         seconds = self._seconds_from_lunch(now)
@@ -75,12 +72,9 @@ class LunchSchedule:
             return
 
         try:
-            if self.date != today:
-                handlers.send_menu_choices(bot_token, chat_id)
-                self._save(today, "automatic_menu")
-            menu_bot.send_lunch_poll(bot_token, chat_id)
+            menu_bot.send_lunch_poll(bot_token, chat_id, menu_command=MENU_COMMAND)
         except requests.RequestException as exc:
-            config.logger.warning("점심 안내 전송 실패: %s", type(exc).__name__)
+            config.logger.warning("점심 투표 전송 실패: %s", type(exc).__name__)
             if is_retryable(exc, photo=True):
                 self.retry_at = now + RETRY_DELAY
             else:

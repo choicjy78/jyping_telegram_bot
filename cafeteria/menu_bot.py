@@ -125,11 +125,17 @@ def run_menu(menu):
     return send_menu_photo(menu)
 
 
-def send_lunch_poll(bot_token, chat_id):
+def send_lunch_poll(bot_token, chat_id, *, menu_command=None):
     options = [menu.name for menu in MENUS] + [config.POLL_EXTRA_OPTION]
+    poll_options = {"is_anonymous": True, "open_period": config.POLL_DURATION_SECONDS}
+    if menu_command is not None:
+        poll_options["description"] = menu_command
+        poll_options["description_entities"] = [
+            {"type": "bot_command", "offset": 0, "length": len(menu_command)},
+        ]
     return telegram.send_poll(
         bot_token, chat_id, "오늘 점심은 어디서 먹을까요?", options,
-        is_anonymous=True, open_period=config.POLL_DURATION_SECONDS,
+        **poll_options,
     )
 
 

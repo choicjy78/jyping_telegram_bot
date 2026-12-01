@@ -70,6 +70,18 @@ with patch("pathlib.Path.read_text", side_effect=AssertionError("file read on im
             telegram.send_poll("TEST", "CHAT", "선택", ["A", "B"], open_period=1800)
         self.assertEqual(post.call_args.kwargs["json"]["open_period"], 1800)
 
+    def test_poll_api_passes_description_and_command_entity(self):
+        response = Mock()
+        response.json.return_value = {"result": {}}
+        command = "/menu@foodsketch_bot"
+        entities = [{"type": "bot_command", "offset": 0, "length": len(command)}]
+        with patch.object(telegram.requests, "post", return_value=response) as post:
+            telegram.send_poll("TEST", "CHAT", "선택", ["A", "B"],
+                               description=command, description_entities=entities)
+        payload = post.call_args.kwargs["json"]
+        self.assertEqual(payload["description"], command)
+        self.assertEqual(payload["description_entities"], entities)
+
     def test_instagram_pin_policy_is_optional(self):
         posts = [{"displayUrl": "https://example.invalid/pinned.jpg", "isPinned": True},
                  {"displayUrl": "https://example.invalid/latest.jpg"}]

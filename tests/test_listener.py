@@ -63,10 +63,9 @@ class ListenerTests(unittest.TestCase):
         })
         self.assertEqual(send_photo.kwargs["files"], {"photo": photo})
         self.assertEqual(next_poll.kwargs["json"]["offset"], 6)
-        schedule.mark_manual.assert_called_once()
         schedule.publish_if_due.assert_called_once()
         self.assertEqual([record[0] for record in schedule.mock_calls],
-                         ["mark_manual", "publish_if_due", "poll_timeout"])
+                         ["publish_if_due", "poll_timeout"])
 
     def test_ignores_other_chats_other_bots_and_unknown_menus(self):
         updates = [

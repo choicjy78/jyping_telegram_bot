@@ -67,6 +67,8 @@ def send_poll(
     timeout=10,
     *,
     open_period=None,
+    description=None,
+    description_entities=None,
 ):
     payload = {
         "chat_id": chat_id,
@@ -79,6 +81,10 @@ def send_poll(
     }
     if open_period is not None:
         payload["open_period"] = open_period
+    if description is not None:
+        payload["description"] = description
+    if description_entities is not None:
+        payload["description_entities"] = description_entities
     response = requests.post(
         api_url(bot_token, "sendPoll"),
         json=payload,
