@@ -7,18 +7,20 @@ import requests
 
 from lib import env, telegram
 from lib.retry import is_retryable
-from totemStock import handlers
+from totemStock import handlers, kb_quotes
+from totemStock.broker import StockBroker
 
 BOT_TOKEN_ENV = "TOTEMBOT"
 CHAT_ID_ENV = "TOTEMBOT_CHATID"
 POLL_RETRY_SECONDS = 5
 
 
-def listen(bot_token, chat_id, bot_username):
+def listen(bot_token, chat_id, bot_username, *, broker: StockBroker):
     offset = None
+    ready = False
     while True:
         try:
-            updates = telegram.get_updates(bot_token, offset)
+            updates = telegram.get_updates(bot_token, offset, timeout=30 if ready else 1)
         except requests.RequestException as exc:
             if not is_retryable(exc):
                 raise
@@ -26,10 +28,14 @@ def listen(bot_token, chat_id, bot_username):
             time.sleep(POLL_RETRY_SECONDS)
             continue
 
+        if not ready:
+            print(f"@{bot_username} 주식 조회 요청 수신 대기 중", flush=True)
+            ready = True
+
         for update in updates:
             update_id = update["update_id"]
             try:
-                handlers.handle_update(update, bot_token, chat_id, bot_username)
+                handlers.handle_update(update, bot_token, chat_id, bot_username, broker=broker)
             except requests.RequestException as exc:
                 if not is_retryable(exc):
                     raise
@@ -51,8 +57,7 @@ def main():
 
     try:
         bot_username = telegram.get_bot_username(bot_token)
-        print(f"@{bot_username} 주식 조회 요청 수신 대기 중", flush=True)
-        listen(bot_token, chat_id, bot_username)
+        listen(bot_token, chat_id, bot_username, broker=kb_quotes)
     except KeyboardInterrupt:
         return 0
     except requests.RequestException as exc:

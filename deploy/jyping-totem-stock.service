@@ -1,0 +1,15 @@
+[Unit]
+Description=Totem Stock Telegram Bot
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=exec
+User=ubuntu
+WorkingDirectory=/home/ubuntu/jyping_telegram_bot
+ExecStart=/home/ubuntu/jyping_telegram_bot/.venv/bin/python -m totemStock.run_listener
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

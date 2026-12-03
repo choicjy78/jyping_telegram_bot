@@ -14,6 +14,9 @@ FSBOT_CHATID=
 # 토템봇
 TOTEMBOT=
 TOTEMBOT_CHATID=
+KB_OPENAPI_APP_KEY=
+KB_OPENAPI_APP_SECRET=
+DATA_GO_KR_SERVICE_KEY=
 
 # 더이룸 인스타그램 조회용 Apify 토큰
 APIFY_TOKEN=
@@ -37,7 +40,31 @@ python3 -m venv .venv
 .venv/bin/python -m totemStock.run_listener
 ```
 
-지정한 채팅에서 `/stock 005930` 또는 `/stock 삼성전자`를 보내면 검색어와 조회 준비 상태를 답합니다. `/stock`과 `/help`는 사용법을 표시합니다. 현재가 데이터 연동은 준비 중입니다.
+KB증권에서 발급받은 앱 키와 앱 시크릿을 `.env`의 `KB_OPENAPI_APP_KEY`, `KB_OPENAPI_APP_SECRET`에 설정합니다.
+종목명으로 조회하려면 `.env`에 `DATA_GO_KR_SERVICE_KEY`를 설정합니다. 공공데이터포털에서 서울 시간 기준 어제부터 최대 7일 전까지 종목명이 정확히 일치하는 종목을 찾습니다. 결과가 없는 우선주 등은 한국투자증권이 공개한 코스피·코스닥 종목 마스터에서 다시 찾습니다.
+토큰은 실행 중인 프로세스의 메모리에만 보관하고, KB증권 응답의 `expires_in`을 기준으로 만료 1분 전부터 다음 요청에 재발급합니다.
+
+### 토템봇 사용법
+
+| 명령 | 동작 |
+| --- | --- |
+| `/stock` | 시가총액 상위 10개 종목을 버튼으로 표시합니다. 목록에 없는 종목은 **종목 직접 입력** 버튼을 누르고 안내에 답장해 주세요. |
+| `/stock 삼성전자우` 또는 `/stock 005935` | KB증권의 KRX·NXT 통합 현재가, 전일 대비 금액·등락률, 시가총액, 누적 거래량을 표시합니다. |
+| `/kospi` | KB증권 최신 일봉의 코스피 종합지수, 전일 대비 등락, 기준 거래일을 표시합니다. |
+| `/kosdaq` | KB증권 최신 일봉의 코스닥 종합지수, 전일 대비 등락, 기준 거래일을 표시합니다. |
+| `/fx` | KB증권 환율종합 API(`IVA60190`)가 반환한 통화쌍별 환율을 표시합니다. |
+| `/help` 또는 `/start` | 사용법을 표시합니다. |
+
+BotFather에서 명령 메뉴를 다시 등록할 때는 `/setcommands`로 토템봇을 선택하고 전체 목록을 붙여넣습니다.
+
+```text
+stock - 시가총액 상위 10개 보기 및 종목 조회
+kospi - 코스피 종합지수 조회
+kosdaq - 코스닥 종합지수 조회
+fx - 통화쌍별 환율 조회
+help - 토템봇 사용법 보기
+start - 토템봇 시작 및 사용법 보기
+```
 
 ## 봇 실행 방법
 
@@ -182,8 +209,8 @@ tail -n 20 log/kakao_menu.log
 ## 운영 환경 전환
 
 서울 리전의 기존 EC2가 실행 중이고 AWS Systems Manager의 관리 노드 상태가 `Online`이어야 합니다.
-EC2의 `/home/ubuntu/jyping_telegram_bot/.env`에 운영 봇 설정을 두고, SSM Agent와 Telegram·카카오·Apify·GitHub로 나가는 HTTPS 연결을 유지합니다.
+EC2의 `/home/ubuntu/jyping_telegram_bot/.env`에 식당봇과 토템봇 운영 설정을 두고, SSM Agent와 Telegram·카카오·Apify·KB증권·공공데이터포털·GitHub로 나가는 HTTPS 연결을 유지합니다. 토템봇의 KB증권 Open API는 TCP 32484 포트를 사용합니다.
 
 `main`에 푸시하면 GitHub Actions가 테스트를 거쳐 EC2에 배포합니다. 워크플로를 `main`에서 수동 실행할 수도 있습니다.
-배포는 `jyping-telegram-bot.service`를 설치하고 리스너 시작을 확인한 뒤, EC2가 부팅될 때 리스너가 자동으로 실행되도록 등록합니다.
-배포 후 EC2에서 `systemctl is-active jyping-telegram-bot.service`로 상태를 확인할 수 있습니다.
+배포는 `jyping-telegram-bot.service`와 `jyping-totem-stock.service`를 설치하고 각 리스너의 시작을 확인한 뒤, EC2가 부팅될 때 자동 실행되도록 등록합니다.
+배포 후 EC2에서 `systemctl is-active jyping-telegram-bot.service jyping-totem-stock.service`로 상태를 확인할 수 있습니다.
