@@ -38,7 +38,7 @@ set -euo pipefail
 trap 'rm -f -- $remote_key' EXIT
 printf '%s' '$ciphertext' | base64 -d |
     openssl pkeyutl -decrypt -inkey '$remote_key' -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 |
-    sudo -u ubuntu python3 -c 'import base64; exec(base64.b64decode(\"$source_encoded\"))' /home/ubuntu/jyping_telegram_bot/.env
+    sudo -u ubuntu python3 -c 'import base64; exec(base64.b64decode("$source_encoded"))' /home/ubuntu/jyping_telegram_bot/.env
 TOTEM_REMOTE
 EOF
 )"
