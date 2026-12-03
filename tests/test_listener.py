@@ -14,7 +14,7 @@ from lib import telegram
 
 
 class ListenerTests(unittest.TestCase):
-    now = datetime.datetime(2026, 11, 30, 11, 0, tzinfo=SEOUL)
+    now = datetime.datetime(2026, 11, 30, 10, 0, tzinfo=SEOUL)
 
     def test_menu_request_and_button_send_the_selected_photo(self):
         command = {"update_id": 4, "message": {
@@ -28,10 +28,11 @@ class ListenerTests(unittest.TestCase):
             },
         }
         response = Mock()
-        response.json.return_value = {"result": [command, callback]}
+        second_callback = {**callback, "update_id": 6, "callback_query": {**callback["callback_query"], "id": "SECOND"}}
+        response.json.return_value = {"result": [command, callback, second_callback]}
         photo_response = Mock()
-        photo_response.json.return_value = {"result": {"message_id": 6}}
-        http_responses = [response, Mock(), Mock(), photo_response, KeyboardInterrupt]
+        photo_response.json.return_value = {"result": {"message_id": 7, "photo": [{"file_id": "CACHED_PHOTO"}]}}
+        http_responses = [response, Mock(), Mock(), photo_response, Mock(), photo_response, KeyboardInterrupt]
         image_url = "https://example.invalid/raonfood.jpg"
         photo = ("menu.jpg", b"menu photo", "image/jpeg")
         schedule = Mock()
@@ -44,9 +45,9 @@ class ListenerTests(unittest.TestCase):
             cache = MenuImageCache()
             cache.get_image(RAONFOOD, day=self.now.date())
             with patch.object(cache, "warm_if_due"), self.assertRaises(KeyboardInterrupt):
-                run_listener.listen("TEST", -123, "testbot", schedule, cache)
+                run_listener.listen("TEST", -123, "testbot", schedule, cache, lambda fn, *args: fn(*args))
 
-        first_poll, send_text, acknowledge, send_photo, next_poll = post.call_args_list
+        first_poll, send_text, acknowledge, send_photo, _, resend_photo, next_poll = post.call_args_list
         self.assertTrue(first_poll.args[0].endswith("/getUpdates"))
         self.assertEqual(first_poll.kwargs["json"]["allowed_updates"], ["message", "callback_query"])
         self.assertEqual(first_poll.kwargs["json"]["timeout"], 1)
@@ -62,7 +63,10 @@ class ListenerTests(unittest.TestCase):
             "chat_id": "-123", "caption": RAONFOOD.caption,
         })
         self.assertEqual(send_photo.kwargs["files"], {"photo": photo})
-        self.assertEqual(next_poll.kwargs["json"]["offset"], 6)
+        self.assertTrue(resend_photo.args[0].endswith("/sendPhoto"))
+        self.assertEqual(resend_photo.kwargs["data"]["photo"], "CACHED_PHOTO")
+        self.assertNotIn("files", resend_photo.kwargs)
+        self.assertEqual(next_poll.kwargs["json"]["offset"], 7)
         schedule.publish_if_due.assert_called_once()
         self.assertEqual([record[0] for record in schedule.mock_calls],
                          ["publish_if_due", "poll_timeout"])
@@ -74,34 +78,37 @@ class ListenerTests(unittest.TestCase):
             {"callback_query": {"id": "OTHER", "message": {"chat": {"id": 456}}, "data": "menu:_Rxkrxfn"}},
             {"callback_query": {"id": "UNKNOWN", "message": {"chat": {"id": 123}}, "data": "menu:unknown"}},
         ]
+        submit_photo = Mock()
         with patch.object(telegram, "send_text") as send_text, \
-                patch.object(telegram, "answer_callback_query") as acknowledge, \
-                patch.object(handlers.menu_bot, "send_menu_photo") as send_photo:
+                patch.object(telegram, "answer_callback_query") as acknowledge:
             for update in updates:
-                handlers.handle_update(update, "TEST", 123, "testbot", now=self.now, cache=Mock())
+                handlers.handle_update(update, "TEST", 123, "testbot", now=self.now,
+                                       cache=Mock(), submit_photo=submit_photo)
 
         send_text.assert_not_called()
-        send_photo.assert_not_called()
+        submit_photo.assert_not_called()
         acknowledge.assert_called_once_with("TEST", "UNKNOWN")
 
     def test_commands_and_buttons_receive_closed_response_outside_hours(self):
         command = {"message": {"chat": {"id": 123}, "text": "/menu", "date": int(self.now.timestamp())}}
         callback = {"callback_query": {"id": "BUTTON", "message": {"chat": {"id": 123}}, "data": "menu:_Rxkrxfn"}}
-        for now in (self.now.replace(hour=10, minute=59), self.now.replace(hour=13, minute=30)):
+        for now in (self.now - datetime.timedelta(seconds=1), self.now.replace(hour=13)):
+            submit_photo = Mock()
+            options = {"now": now, "cache": Mock(), "submit_photo": submit_photo}
             with self.subTest(now=now), patch.object(telegram, "send_text") as send_text, \
-                    patch.object(telegram, "answer_callback_query") as acknowledge, \
-                    patch.object(handlers.menu_bot, "send_menu_photo") as send_photo:
-                self.assertFalse(handlers.handle_update(command, "TEST", 123, "testbot", now=now, cache=Mock()))
-                handlers.handle_update(callback, "TEST", 123, "testbot", now=now, cache=Mock())
+                    patch.object(telegram, "answer_callback_query") as acknowledge:
+                handlers.handle_update(command, "TEST", 123, "testbot", **options)
+                handlers.handle_update(callback, "TEST", 123, "testbot", **options)
                 send_text.assert_called_once_with("TEST", 123, CLOSED_MESSAGE)
                 acknowledge.assert_called_once_with("TEST", "BUTTON", text=CLOSED_MESSAGE)
-                send_photo.assert_not_called()
+                submit_photo.assert_not_called()
 
     def test_queued_commands_sent_yesterday_or_before_opening_do_not_open_menu(self):
         for sent_at in (self.now - datetime.timedelta(days=1), self.now - datetime.timedelta(minutes=1)):
             update = {"message": {"chat": {"id": 123}, "text": "/menu", "date": int(sent_at.timestamp())}}
             with self.subTest(sent_at=sent_at), patch.object(telegram, "send_text") as send_text:
-                self.assertFalse(handlers.handle_update(update, "TEST", 123, "testbot", now=self.now, cache=Mock()))
+                handlers.handle_update(update, "TEST", 123, "testbot", now=self.now,
+                                       cache=Mock(), submit_photo=Mock())
                 send_text.assert_called_once_with("TEST", 123, CLOSED_MESSAGE)
 
     def test_poll_retries_connection_errors_and_continues_after_handler_failure(self):
@@ -113,7 +120,7 @@ class ListenerTests(unittest.TestCase):
                 patch.object(config, "logger"), patch.object(run_listener.time, "sleep") as sleep, \
                 patch.object(run_listener, "datetime", Mock(datetime=Mock(now=Mock(return_value=self.now)))):
             with self.assertRaises(KeyboardInterrupt):
-                run_listener.listen("TEST", 123, "testbot", schedule, Mock())
+                run_listener.listen("TEST", 123, "testbot", schedule, Mock(), Mock())
 
         sleep.assert_called_once_with(run_listener.POLL_RETRY_SECONDS)
         self.assertEqual(poll.call_args_list, [

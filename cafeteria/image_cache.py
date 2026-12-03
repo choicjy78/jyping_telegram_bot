@@ -1,6 +1,7 @@
-"""식당별 메뉴 이미지 원본을 한국 시간 기준 하루 동안 캐시한다."""
+"""식당별 메뉴 이미지와 텔레그램 파일 ID를 당일 캐시한다."""
+from functools import partial
 import mimetypes
-from threading import Lock, Thread
+from threading import RLock, Thread
 
 import requests
 
@@ -31,7 +32,7 @@ def _download_image(url, timeout):
 class MenuImageCache:
     def __init__(self):
         self._images = {}
-        self._locks = {menu.source_id: Lock() for menu in config.MENUS}
+        self._locks = {menu.source_id: RLock() for menu in config.MENUS}
         self._last_warm_day = None
 
     def get_image(self, menu, *, day, timeout=10):
@@ -46,10 +47,26 @@ class MenuImageCache:
             except (requests.RequestException, ValueError) as exc:
                 config.logger.warning("메뉴 이미지 캐시 다운로드 실패: source_id=%s error_type=%s",
                                       menu.source_id, type(exc).__name__)
-                return image_url
+                photo = image_url
 
             self._images[menu.source_id] = day, photo
             return photo
+
+    def send_photo(self, menu, day):
+        # 같은 식당의 동시 요청은 첫 업로드가 발급한 파일 ID를 공유한다.
+        with self._locks[menu.source_id]:
+            try:
+                result = menu_bot.send_menu_photo(menu, load_image=partial(self.get_image, day=day))
+            except (requests.RequestException, RuntimeError, ValueError) as exc:
+                if getattr(getattr(exc, "response", None), "status_code", None) == 400:
+                    self._images.pop(menu.source_id, None)
+                config.logger.warning("메뉴 요청 전송 실패: source_id=%s error_type=%s",
+                                      menu.source_id, type(exc).__name__)
+                return
+
+            photos = result.get("photo", [])
+            if photos:
+                self._images[menu.source_id] = day, photos[-1]["file_id"]
 
     def _warm_menu(self, menu, day):
         try:

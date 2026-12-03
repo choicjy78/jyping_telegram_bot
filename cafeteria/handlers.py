@@ -1,8 +1,7 @@
 """메뉴 조회 명령과 식당 버튼 처리."""
 import datetime
-from functools import partial
 
-from cafeteria import business_hours, config, menu_bot
+from cafeteria import business_hours, config
 from lib import telegram
 
 MENU_CALLBACK_PREFIX = "menu:"
@@ -19,7 +18,7 @@ def send_menu_choices(bot_token, chat_id):
     )
 
 
-def handle_update(update, bot_token, chat_id, bot_username, *, now, cache):
+def handle_update(update, bot_token, chat_id, bot_username, *, now, cache, submit_photo):
     callback = update.get("callback_query")
     message = callback.get("message", {}) if callback else update.get("message", {})
     if message.get("chat", {}).get("id") != chat_id:
@@ -35,7 +34,7 @@ def handle_update(update, bot_token, chat_id, bot_username, *, now, cache):
             source_id = data.removeprefix(MENU_CALLBACK_PREFIX)
             for menu in config.MENUS:
                 if menu.source_id == source_id:
-                    menu_bot.send_menu_photo(menu, load_image=partial(cache.get_image, day=now.date()))
+                    submit_photo(cache.send_photo, menu, now.date())
                     break
         return
 

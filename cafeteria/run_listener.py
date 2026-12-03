@@ -1,4 +1,5 @@
 """롱 폴링으로 텔레그램 메뉴 조회 요청을 받는다."""
+from concurrent.futures import ThreadPoolExecutor
 import datetime
 import math
 import sys
@@ -16,7 +17,7 @@ from lib.retry import is_retryable
 POLL_RETRY_SECONDS = 5
 
 
-def listen(bot_token, chat_id, bot_username, schedule, cache):
+def listen(bot_token, chat_id, bot_username, schedule, cache, submit_photo):
     offset = None
     ready = False
     while True:
@@ -45,7 +46,10 @@ def listen(bot_token, chat_id, bot_username, schedule, cache):
             update_id = update["update_id"]
             now = datetime.datetime.now(SEOUL)
             try:
-                handlers.handle_update(update, bot_token, chat_id, bot_username, now=now, cache=cache)
+                handlers.handle_update(
+                    update, bot_token, chat_id, bot_username, now=now, cache=cache,
+                    submit_photo=submit_photo,
+                )
             except Exception as exc:
                 config.logger.error(
                     "텔레그램 업데이트 처리 실패: update_id=%s error_type=%s",
@@ -70,7 +74,8 @@ def main():
         bot_username = telegram.get_bot_username(bot_token)
         state_path = config.LOG_DIR / f"lunch_{bot_username.lower()}_{chat_id}.state"
         schedule = LunchSchedule(state_path)
-        listen(bot_token, chat_id, bot_username, schedule, MenuImageCache())
+        with ThreadPoolExecutor(max_workers=len(config.MENUS)) as photo_workers:
+            listen(bot_token, chat_id, bot_username, schedule, MenuImageCache(), photo_workers.submit)
     except KeyboardInterrupt:
         return 0
     except requests.RequestException as exc:

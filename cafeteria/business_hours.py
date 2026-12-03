@@ -3,9 +3,9 @@ import datetime
 from zoneinfo import ZoneInfo
 
 SEOUL = ZoneInfo("Asia/Seoul")
-OPEN_TIME = datetime.time(11, 0)
-CLOSE_TIME = datetime.time(13, 30)
-CLOSED_MESSAGE = "오늘 점심 봇 영업 끝났습니다"
+OPEN_TIME = datetime.time(10, 0)
+CLOSE_TIME = datetime.time(13, 0)
+CLOSED_MESSAGE = "지금은 메뉴 조회 시간이 아니에요. 오전 10시부터 오후 1시 사이에 /menu를 보내주세요."
 
 
 def is_open(now):

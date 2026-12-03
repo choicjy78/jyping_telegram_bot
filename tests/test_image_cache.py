@@ -12,10 +12,10 @@ from cafeteria.raonfood import RAONFOOD
 class MenuImageCacheTests(unittest.TestCase):
     def setUp(self):
         self.cache = image_cache.MenuImageCache()
-        self.prepare_at = datetime.datetime(2026, 11, 30, 10, 55, tzinfo=SEOUL)
+        self.prepare_at = datetime.datetime(2026, 11, 30, 9, 55, tzinfo=SEOUL)
         self.url = "https://example.invalid/menu.jpg"
 
-    def test_prefetch_starts_once_per_day_at_1055(self):
+    def test_prefetch_starts_once_per_day_at_0955(self):
         with patch.object(image_cache, "Thread") as thread:
             self.cache.warm_if_due(self.prepare_at - datetime.timedelta(seconds=1))
             thread.assert_not_called()
@@ -44,13 +44,12 @@ class MenuImageCacheTests(unittest.TestCase):
             tomorrow = today + datetime.timedelta(days=1)
             self.assertEqual(self.cache.get_image(RAONFOOD, day=tomorrow)[1], b"second photo")
 
-    def test_failed_download_can_use_url_and_later_populate_cache(self):
-        photo = ("menu.jpg", b"photo", "image/jpeg")
+    def test_failed_download_reuses_resolved_url_without_another_lookup(self):
         day = self.prepare_at.date()
-        with patch.object(image_cache.menu_bot, "find_menu_image_url", return_value=self.url), \
-                patch.object(image_cache, "_download_image", side_effect=[requests.Timeout(), photo]) as download, \
+        with patch.object(image_cache.menu_bot, "find_menu_image_url", return_value=self.url) as lookup, \
+                patch.object(image_cache, "_download_image", side_effect=requests.Timeout()) as download, \
                 patch.object(config, "logger"):
             self.assertEqual(self.cache.get_image(RAONFOOD, day=day), self.url)
-            self.assertIs(self.cache.get_image(RAONFOOD, day=day), photo)
-            self.assertIs(self.cache.get_image(RAONFOOD, day=day), photo)
-            self.assertEqual(download.call_count, 2)
+            self.assertEqual(self.cache.get_image(RAONFOOD, day=day), self.url)
+            lookup.assert_called_once()
+            download.assert_called_once()
