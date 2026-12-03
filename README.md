@@ -11,6 +11,10 @@
 FSBOT=
 FSBOT_CHATID=
 
+# 토템봇
+TOTEMBOT=
+TOTEMBOT_CHATID=
+
 # 더이룸 인스타그램 조회용 Apify 토큰
 APIFY_TOKEN=
 ```
@@ -24,6 +28,16 @@ APIFY_TOKEN=
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 ```
+
+## 토템봇 실행
+
+`.env`에 토템봇 토큰(`TOTEMBOT`)과 팀 채팅 ID(`TOTEMBOT_CHATID`)를 설정하고 저장소 루트에서 실행합니다.
+
+```bash
+.venv/bin/python -m totemStock.run_listener
+```
+
+지정한 채팅에서 `/stock 005930` 또는 `/stock 삼성전자`를 보내면 검색어와 조회 준비 상태를 답합니다. `/stock`과 `/help`는 사용법을 표시합니다. 현재가 데이터 연동은 준비 중입니다.
 
 ## 봇 실행 방법
 
