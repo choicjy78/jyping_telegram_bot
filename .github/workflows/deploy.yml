@@ -37,12 +37,21 @@ jobs:
       cancel-in-progress: false
 
     steps:
+      - name: Check out deployment scripts
+        uses: actions/checkout@v6
+
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v6.3.0
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ap-northeast-2
+
+      - name: Provision missing TotemBot settings
+        env:
+          EC2_INSTANCE_ID: ${{ secrets.EC2_INSTANCE_ID }}
+          TOTEMBOT_DEPLOY_ENV: ${{ secrets.TOTEMBOT_DEPLOY_ENV }}
+        run: bash deploy/provision_totem.sh
 
       - name: Deploy through AWS Systems Manager
         env:

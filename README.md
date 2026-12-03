@@ -210,6 +210,7 @@ tail -n 20 log/kakao_menu.log
 
 서울 리전의 기존 EC2가 실행 중이고 AWS Systems Manager의 관리 노드 상태가 `Online`이어야 합니다.
 EC2의 `/home/ubuntu/jyping_telegram_bot/.env`에 식당봇과 토템봇 운영 설정을 두고, SSM Agent와 Telegram·카카오·Apify·KB증권·공공데이터포털·GitHub로 나가는 HTTPS 연결을 유지합니다. 토템봇의 KB증권 Open API는 TCP 32484 포트를 사용합니다.
+토템봇을 처음 배포할 때 `TOTEMBOT_DEPLOY_ENV` Actions 시크릿에 토템봇 설정 5개를 JSON으로 넣으면 EC2의 `.env`에서 비어 있는 항목만 채웁니다. 설정은 암호화해서 전달되며, 배포 확인 후 시크릿을 제거할 수 있습니다.
 
 `main`에 푸시하면 GitHub Actions가 테스트를 거쳐 EC2에 배포합니다. 워크플로를 `main`에서 수동 실행할 수도 있습니다.
 배포는 `jyping-telegram-bot.service`와 `jyping-totem-stock.service`를 설치하고 각 리스너의 시작을 확인한 뒤, EC2가 부팅될 때 자동 실행되도록 등록합니다.
