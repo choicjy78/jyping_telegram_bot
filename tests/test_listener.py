@@ -44,7 +44,7 @@ class ListenerTests(unittest.TestCase):
                 patch.object(run_listener, "datetime", Mock(datetime=Mock(now=Mock(return_value=self.now)))):
             cache = MenuImageCache()
             cache.get_image(RAONFOOD, day=self.now.date())
-            with patch.object(cache, "warm_if_due"), self.assertRaises(KeyboardInterrupt):
+            with patch.object(cache, "refresh_if_due"), self.assertRaises(KeyboardInterrupt):
                 run_listener.listen("TEST", -123, "testbot", schedule, cache, lambda fn, *args: fn(*args))
 
         first_poll, send_text, acknowledge, send_photo, _, resend_photo, next_poll = post.call_args_list

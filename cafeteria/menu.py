@@ -13,3 +13,4 @@ class Menu:
     lookup_error_stage: str
     options: dict = field(default_factory=dict)
     token_env: str | None = None
+    refresh_interval_minutes: int = 5

@@ -17,6 +17,7 @@ DAE_THEIRUM = Menu(
         "debug_path": PROJECT_DIR / "log" / "apify_last_response.json",
     },
     token_env="APIFY_TOKEN",
+    refresh_interval_minutes=30,
 )
 
 

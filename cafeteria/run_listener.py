@@ -22,7 +22,7 @@ def listen(bot_token, chat_id, bot_username, schedule, cache, submit_photo):
     ready = False
     while True:
         now = datetime.datetime.now(SEOUL)
-        cache.warm_if_due(now)
+        cache.refresh_if_due(now)
         timeout = schedule.poll_timeout(now) if ready else 1
         until_prefetch = (business_hours.prefetch_at(now.date()) - now).total_seconds()
         if until_prefetch > 0:
