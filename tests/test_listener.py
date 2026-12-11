@@ -106,7 +106,7 @@ class ListenerTests(unittest.TestCase):
                 acknowledge.assert_called_once_with("TEST", "BUTTON", text=CLOSED_MESSAGE)
                 submit_photo.assert_not_called()
 
-    def test_friday_consumes_updates_without_menu_work_or_lunch_poll(self):
+    def test_friday_serves_menu_requests_without_sending_lunch_poll(self):
         friday = self.now.replace(day=4, month=12, hour=11, minute=30)
         updates = [
             {"update_id": 4, "message": {"chat": {"id": 123}, "text": "/menu", "date": int(friday.timestamp())}},
@@ -116,18 +116,22 @@ class ListenerTests(unittest.TestCase):
         ]
         directory = self.enterContext(tempfile.TemporaryDirectory())
         schedule = LunchSchedule(Path(directory) / "lunch.state")
+        cache = MenuImageCache()
         submit_photo = Mock()
         with patch.object(telegram, "get_updates", side_effect=[updates, KeyboardInterrupt]) as poll, \
                 patch.object(telegram.requests, "post") as post, \
                 patch.object(image_cache, "Thread") as refresh, \
                 patch.object(run_listener, "datetime", Mock(datetime=Mock(now=Mock(return_value=friday)))):
             with self.assertRaises(KeyboardInterrupt):
-                run_listener.listen("TEST", 123, "testbot", schedule, MenuImageCache(), submit_photo)
+                run_listener.listen("TEST", 123, "testbot", schedule, cache, submit_photo)
 
         self.assertEqual(poll.call_args_list, [call("TEST", None, timeout=1), call("TEST", 6, timeout=30)])
-        post.assert_not_called()
-        refresh.assert_not_called()
-        submit_photo.assert_not_called()
+        self.assertEqual([request.args[0].rsplit("/", 1)[-1] for request in post.call_args_list],
+                         ["sendMessage", "answerCallbackQuery"])
+        self.assertEqual(refresh.call_args_list, [
+            call(target=cache._refresh_menu, args=(menu, friday.date()), daemon=True) for menu in config.MENUS
+        ])
+        submit_photo.assert_called_once_with(cache.send_photo, RAONFOOD, friday.date())
 
     def test_queued_commands_sent_yesterday_or_before_opening_do_not_open_menu(self):
         for sent_at in (self.now - datetime.timedelta(days=1), self.now - datetime.timedelta(minutes=1)):

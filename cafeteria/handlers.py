@@ -19,9 +19,6 @@ def send_menu_choices(bot_token, chat_id):
 
 
 def handle_update(update, bot_token, chat_id, bot_username, *, now, cache, submit_photo):
-    if now.weekday() == business_hours.FRIDAY:
-        return
-
     callback = update.get("callback_query")
     message = callback.get("message", {}) if callback else update.get("message", {})
     if message.get("chat", {}).get("id") != chat_id:
