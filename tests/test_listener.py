@@ -1,14 +1,17 @@
 import datetime
 import json
 import os
+from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import Mock, call, patch
 
 import requests
 
-from cafeteria import config, handlers, run_listener
+from cafeteria import config, handlers, image_cache, run_listener
 from cafeteria.business_hours import CLOSED_MESSAGE, SEOUL
 from cafeteria.image_cache import MenuImageCache
+from cafeteria.lunch_schedule import LunchSchedule
 from cafeteria.raonfood import RAONFOOD
 from lib import telegram
 
@@ -102,6 +105,29 @@ class ListenerTests(unittest.TestCase):
                 send_text.assert_called_once_with("TEST", 123, CLOSED_MESSAGE)
                 acknowledge.assert_called_once_with("TEST", "BUTTON", text=CLOSED_MESSAGE)
                 submit_photo.assert_not_called()
+
+    def test_friday_consumes_updates_without_menu_work_or_lunch_poll(self):
+        friday = self.now.replace(day=4, month=12, hour=11, minute=30)
+        updates = [
+            {"update_id": 4, "message": {"chat": {"id": 123}, "text": "/menu", "date": int(friday.timestamp())}},
+            {"update_id": 5, "callback_query": {
+                "id": "BUTTON", "message": {"chat": {"id": 123}}, "data": "menu:_Rxkrxfn",
+            }},
+        ]
+        directory = self.enterContext(tempfile.TemporaryDirectory())
+        schedule = LunchSchedule(Path(directory) / "lunch.state")
+        submit_photo = Mock()
+        with patch.object(telegram, "get_updates", side_effect=[updates, KeyboardInterrupt]) as poll, \
+                patch.object(telegram.requests, "post") as post, \
+                patch.object(image_cache, "Thread") as refresh, \
+                patch.object(run_listener, "datetime", Mock(datetime=Mock(now=Mock(return_value=friday)))):
+            with self.assertRaises(KeyboardInterrupt):
+                run_listener.listen("TEST", 123, "testbot", schedule, MenuImageCache(), submit_photo)
+
+        self.assertEqual(poll.call_args_list, [call("TEST", None, timeout=1), call("TEST", 6, timeout=30)])
+        post.assert_not_called()
+        refresh.assert_not_called()
+        submit_photo.assert_not_called()
 
     def test_queued_commands_sent_yesterday_or_before_opening_do_not_open_menu(self):
         for sent_at in (self.now - datetime.timedelta(days=1), self.now - datetime.timedelta(minutes=1)):

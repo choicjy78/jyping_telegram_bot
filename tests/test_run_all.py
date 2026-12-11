@@ -1,3 +1,4 @@
+import datetime
 import os
 from pathlib import Path
 import runpy
@@ -14,6 +15,9 @@ from cafeteria import config, menu_bot
 
 class RunAllTests(unittest.TestCase):
     def setUp(self):
+        self.now = datetime.datetime(2026, 11, 30, 10, tzinfo=menu_bot.SEOUL)
+        self.clock = self.enterContext(patch.object(menu_bot, "datetime"))
+        self.clock.datetime.now.return_value = self.now
         self.enterContext(patch.object(config, "initialize"))
         self.enterContext(patch.dict(os.environ, FSBOT="TEST", FSBOT_CHATID="CHAT"))
         self.send_poll = self.enterContext(patch.object(menu_bot.telegram, "send_poll"))
@@ -63,6 +67,15 @@ class RunAllTests(unittest.TestCase):
         with patch.object(menu_bot.holidays, "get_korean_holiday_name", return_value="공휴일"), \
                 patch.object(menu_bot, "send_menu_photo") as send:
             self.assertEqual(menu_bot.run_all(), 0)
+        send.assert_not_called()
+        self.send_poll.assert_not_called()
+
+    def test_friday_skips_combined_and_individual_delivery(self):
+        self.clock.datetime.now.return_value = self.now.replace(day=4, month=12, hour=0)
+        with patch.object(menu_bot, "send_menu_photo") as send:
+            self.assertEqual(menu_bot.run_all(), 0)
+            self.assertIsNone(menu_bot.run_menu(menu_bot.DAE_THEIRUM))
+        self.clock.datetime.now.assert_called_with(menu_bot.SEOUL)
         send.assert_not_called()
         self.send_poll.assert_not_called()
 

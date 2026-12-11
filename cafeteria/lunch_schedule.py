@@ -5,7 +5,7 @@ import math
 import requests
 
 from cafeteria import config, menu_bot
-from cafeteria.business_hours import SEOUL
+from cafeteria.business_hours import FRIDAY, SEOUL
 from lib import holidays
 from lib.retry import is_retryable
 
@@ -50,7 +50,7 @@ class LunchSchedule:
 
     def poll_timeout(self, now):
         seconds = self._seconds_from_lunch(now)
-        if not self._is_pending(now) or now.weekday() >= 5:
+        if not self._is_pending(now) or now.weekday() >= FRIDAY:
             return 30
         if -30 < seconds < 0:
             return math.ceil(-seconds)
@@ -64,7 +64,7 @@ class LunchSchedule:
         today = now.date()
         if not 0 <= self._seconds_from_lunch(now) < LUNCH_WINDOW.total_seconds():
             return
-        if not self._is_pending(now) or today.weekday() >= 5:
+        if not self._is_pending(now) or today.weekday() >= FRIDAY:
             return
         if self.retry_at is not None and now < self.retry_at:
             return

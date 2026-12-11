@@ -126,6 +126,9 @@ class MenuImageCache:
             source_lock.release()
 
     def refresh_if_due(self, now):
+        if now.weekday() == business_hours.FRIDAY:
+            return
+
         day = now.date()
         prefetch_at = business_hours.prefetch_at(day)
         if now < prefetch_at or now.time() >= business_hours.CLOSE_TIME:

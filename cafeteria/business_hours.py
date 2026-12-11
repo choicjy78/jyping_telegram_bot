@@ -3,6 +3,7 @@ import datetime
 from zoneinfo import ZoneInfo
 
 SEOUL = ZoneInfo("Asia/Seoul")
+FRIDAY = 4
 OPEN_TIME = datetime.time(10, 0)
 CLOSE_TIME = datetime.time(13, 0)
 CLOSED_MESSAGE = "지금은 메뉴 조회 시간이 아니에요. 오전 10시부터 오후 1시 사이에 /menu를 보내주세요."

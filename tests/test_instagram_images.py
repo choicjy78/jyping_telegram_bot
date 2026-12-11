@@ -1,3 +1,4 @@
+import datetime
 import json
 import os
 from pathlib import Path
@@ -164,8 +165,10 @@ class InstagramFeedTests(unittest.TestCase):
         self.assertIn("인스타그램 피드 조회 실패", notify.call_args.args[2])
 
     def test_holiday_skips_delivery(self):
-        with patch.object(menu_bot.holidays, "get_korean_holiday_name", return_value="공휴일"), \
+        holiday = datetime.datetime(2026, 5, 5, tzinfo=menu_bot.SEOUL)
+        with patch.object(menu_bot, "datetime") as clock, \
                 patch.object(menu_bot, "send_menu_photo") as send:
+            clock.datetime.now.return_value = holiday
             menu_bot.run_menu(menu_bot.DAE_THEIRUM)
         send.assert_not_called()
 

@@ -6,6 +6,7 @@ import requests
 from lib import env, holidays, telegram
 from lib.retry import is_retryable, wait_for_retry
 from cafeteria import config
+from cafeteria.business_hours import FRIDAY, SEOUL
 from cafeteria.config import (
     BOT_TOKEN_ENV, CHAT_ID_ENV, MAX_RETRIES, logger,
     IMEAL, THEFOODSKETCH, STARVALLEYFOODFORYOU, DAE_THEIRUM, RAONFOOD, MENUS,
@@ -118,9 +119,13 @@ def send_menu_photo(menu, timeout=10, *, load_image=None):
                        menu.source_id, timeout=timeout)
 
 
+def _should_skip_delivery():
+    today = datetime.datetime.now(SEOUL).date()
+    return today.weekday() == FRIDAY or holidays.is_korean_holiday(today)
+
+
 def run_menu(menu):
-    config.initialize()
-    if holidays.get_korean_holiday_name(datetime.date.today()):
+    if _should_skip_delivery():
         return
     return send_menu_photo(menu)
 
@@ -141,9 +146,9 @@ def send_lunch_poll(bot_token, chat_id, *, menu_command=None):
 
 def run_all():
     """모든 식당 메뉴 전송에 성공하면 점심 투표를 연다."""
-    config.initialize()
-    if holidays.get_korean_holiday_name(datetime.date.today()):
+    if _should_skip_delivery():
         return 0
+    config.initialize()
     failed = False
     for menu in MENUS:
         try:
